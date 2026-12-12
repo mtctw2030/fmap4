@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D 立體實景地圖引擎</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #map-container {
+      width: 100%;
+      height: 100%;
+      position: relative;
+    }
+    gmp-map-3d {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div id="map-container"></div>
+
+  <script>
+    // 全域 3D 地圖與狀態變數
+    let map3D = null;
+    let orbitAnimationId = null;
+    let isScriptLoaded = false;
+    let currentMarkers = [];
+    let activeMarkerId = null;
+    let Map3DElementClass = null;
+    let Marker3DInteractiveClass = null;
+
+    // 傳送訊息給 Flutter（支援 JavaScriptChannel 與 web iframe postMessage）
+    function notifyFlutter(payload) {
+      const msg = JSON.stringify(payload);
+      if (window.FlutterBridge && typeof window.FlutterBridge.postMessage === 'function') {
+        window.FlutterBridge.postMessage(msg);
+      } else if (window.parent && window.parent !== window) {
+        window.parent.postMessage(msg, '*');
+      }
+    }
+
+    // 偵測使用者手動觸控或滑鼠拖曳地圖，通知 Flutter 停止自動環繞或導覽
+    document.addEventListener('pointerdown', () => {
+      stopOrbit();
+      notifyFlutter({ type: 'userInteract' });
+    }, { passive: true });
+
+    // 全域 Google Maps 驗證失敗回呼
+    window.gm_authFailure = function () {
+      notifyFlutter({ type: 'authFailure' });
+    };
+
+    // 動態載入 Google Maps 3D JavaScript API
+    function loadGoogleMaps(apiKey) {
+      return new Promise((resolve, reject) => {
+        if (isScriptLoaded && window.google && window.google.maps) {
+          resolve(window.google);
+          return;
+        }
+        window.__onMaps3DReady = () => {
+          isScriptLoaded = true;
+          resolve(window.google);
+        };
+        const old = document.getElementById('gmaps-3d-script');
+        if (old) old.remove();
+
+        const script = document.createElement('script');
+        script.id = 'gmaps-3d-script';
+        const keyParam = apiKey ? `key=${encodeURIComponent(apiKey)}&` : '';
+        script.src = `https://maps.googleapis.com/maps/api/js?${keyParam}v=beta&libraries=maps3d,marker&language=zh-TW&region=TW&loading=async&callback=__onMaps3DReady`;
+        script.async = true;
+        script.defer = true;
+        script.onerror = (err) => {
+          notifyFlutter({ type: 'scriptError', message: 'Google Maps 腳本載入失敗' });
+          reject(err);
+        };
+        document.head.appendChild(script);
+      });
+    }
+
+    // 初始化 3D 地圖與初始鏡頭位置
+    window.initMap3D = async function (apiKey, initialCam, landmarks, mapMode) {
+      try {
+        await loadGoogleMaps(apiKey);
+        const maps3dLib = await google.maps.importLibrary('maps3d');
+        Map3DElementClass = maps3dLib.Map3DElement;
+        Marker3DInteractiveClass = maps3dLib.Marker3DInteractiveElement;
+
+        const container = document.getElementById('map-container');
+        container.innerHTML = '';
+
+        map3D = new Map3DElementClass({
+          center: initialCam.center,
+          range: initialCam.range,
+          tilt: initialCam.tilt,
+          heading: initialCam.heading || 0,
+          mode: mapMode || 'HYBRID',
+        });
+
+        container.appendChild(map3D);
+        window.setCityMarkers(landmarks || []);
+        notifyFlutter({ type: 'mapReady' });
+      } catch (e) {
+        notifyFlutter({ type: 'initError', message: String(e) });
+      }
+    };
+
+    // 建立或更新地圖上的 3D 互動地標標記
+    window.setCityMarkers = function (landmarks) {
+      if (!map3D || !Marker3DInteractiveClass) return;
+      currentMarkers.forEach((m) => {
+        try { m.remove(); } catch (_) {}
+      });
+      currentMarkers = [];
+
+      landmarks.forEach((lm) => {
+        const marker = new Marker3DInteractiveClass({
+          position: {
+            lat: lm.lat,
+            lng: lm.lng,
+            altitude: lm.markerAltitude || 15,
+          },
+          altitudeMode: 'RELATIVE_TO_MESH',
+          label: lm.name,
+          title: lm.name,
+          extruded: true,
+        });
+
+        marker.addEventListener('gmp-click', () => {
+          notifyFlutter({ type: 'markerClick', id: lm.id });
+        });
+
+        map3D.appendChild(marker);
+        currentMarkers.push(marker);
+      });
+    };
+
+    // 飛往指定 3D 攝影機視角
+    window.flyCameraTo = function (lat, lng, altitude, range, tilt, heading, durationMs) {
+      if (!map3D) return;
+      stopOrbit();
+      try {
+        map3D.flyCameraTo({
+          endCamera: {
+            center: { lat: Number(lat), lng: Number(lng), altitude: Number(altitude || 0) },
+            range: Number(range || 800),
+            tilt: Number(tilt || 55),
+            heading: Number(heading || 0),
+          },
+          durationMillis: Number(durationMs || 3500),
+        });
+      } catch (e) {
+        // 若瀏覽器環境不支援 flyCameraTo，退回直接設定屬性
+        map3D.center = { lat: Number(lat), lng: Number(lng), altitude: Number(altitude || 0) };
+        map3D.range = Number(range || 800);
+        map3D.tilt = Number(tilt || 55);
+        map3D.heading = Number(heading || 0);
+      }
+    };
+
+    // 開始以目前目標為中心進行 3D 環繞旋轉（direction: 1 為順時針右轉，-1 為逆時針左轉）
+    window.startOrbit = function (lat, lng, altitude, range, tilt, startHeading, direction, speed) {
+      if (!map3D) return;
+      stopOrbit();
+      let currentHeading = Number(startHeading || map3D.heading || 0);
+      let lastTime = performance.now();
+      const degPerSecond = (direction >= 0 ? 1 : -1) * 10 * Number(speed || 1);
+
+      function step(now) {
+        const dt = (now - lastTime) / 1000;
+        lastTime = now;
+        currentHeading = (currentHeading + degPerSecond * dt + 360) % 360;
+        if (map3D) {
+          map3D.center = { lat: Number(lat), lng: Number(lng), altitude: Number(altitude || 0) };
+          map3D.range = Number(range || 800);
+          map3D.tilt = Number(tilt || 55);
+          map3D.heading = currentHeading;
+        }
+        orbitAnimationId = requestAnimationFrame(step);
+      }
+      orbitAnimationId = requestAnimationFrame(step);
+    };
+
+    // 停止環繞旋轉
+    window.stopOrbit = function () {
+      if (orbitAnimationId !== null) {
+        cancelAnimationFrame(orbitAnimationId);
+        orbitAnimationId = null;
+      }
+    };
+
+    // 切換底圖模式（HYBRID / SATELLITE / ROADMAP）
+    window.setMapMode = function (mode) {
+      if (!map3D) return;
+      try {
+        map3D.mode = mode;
+      } catch (_) {}
+    };
+
+    // 接收來自 Flutter Web（parent iframe postMessage）的控制指令
+    window.addEventListener('message', function (event) {
+      try {
+        const msg = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+        if (!msg || !msg.action) return;
+        switch (msg.action) {
+          case 'initMap3D':
+            window.initMap3D(msg.apiKey, msg.initialCam, msg.landmarks, msg.mapMode);
+            break;
+          case 'setCityMarkers':
+            window.setCityMarkers(msg.landmarks);
+            break;
+          case 'flyCameraTo':
+            window.flyCameraTo(msg.lat, msg.lng, msg.altitude, msg.range, msg.tilt, msg.heading, msg.durationMs);
+            break;
+          case 'startOrbit':
+            window.startOrbit(msg.lat, msg.lng, msg.altitude, msg.range, msg.tilt, msg.heading, msg.direction, msg.speed);
+            break;
+          case 'stopOrbit':
+            window.stopOrbit();
+            break;
+          case 'setMapMode':
+            window.setMapMode(msg.mode);
+            break;
+        }
+      } catch (_) {}
+    });
+
+    // HTML 載入完成後主動通知 Flutter 端（特別用於 Web iframe 同步就緒時機）
+    window.addEventListener('load', function () {
+      notifyFlutter({ type: 'engineLoaded' });
+    });
+  </script>
+</body>
+</html>
