@@ -1,5 +1,7 @@
 # 城市沉浸式 3D 導覽 (fmap4)
 
+![fmap4 城市沉浸式 3D 導覽](web/og-preview.jpg)
+
 基於 **Flutter** 與 **Google Maps Photorealistic 3D Tiles（Maps JS API `maps3d`）** 打造的跨平台沉浸式 3D 實景城市導覽應用，支援 **Web（Chrome / GitHub Pages）** 與 **行動／桌面端（WebView）**。
 
 🌐 **線上體驗（GitHub Pages）**：https://mtctw2030.github.io/fmap4/  

@@ -66,6 +66,7 @@ flutter:
 
   assets:
     - assets/map3d.html
+    - assets/images/fmap4_logo.png
     - assets/images/taichung/
 
   # To add assets to your application, add an assets section, like this:

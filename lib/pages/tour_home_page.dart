@@ -7,6 +7,7 @@ import '../data/cities_data.dart';
 import '../models/landmark.dart';
 import '../services/places_service.dart';
 import '../widgets/api_key_dialog.dart';
+import '../widgets/intro_splash_overlay.dart';
 import '../widgets/map3d_view.dart';
 import '../widgets/places_explorer_sheet.dart';
 
@@ -42,6 +43,7 @@ class _TourHomePageState extends State<TourHomePage> {
   bool _prefsLoaded = false;
   bool _initSent = false;
   bool _isMapReady = false;
+  bool _showIntroSplash = true;
   bool _authFailed = false;
   late String _apiKey = defaultGoogleMapsApiKey;
   bool _isCustomKey = false;
@@ -1285,6 +1287,16 @@ class _TourHomePageState extends State<TourHomePage> {
               ),
             ),
           ),
+
+          // 啟動時動態縮放漸層開場動畫（3.5 秒後自然淡出呈現地圖）
+          if (_showIntroSplash)
+            IntroSplashOverlay(
+              onFinished: () {
+                if (mounted) {
+                  setState(() => _showIntroSplash = false);
+                }
+              },
+            ),
         ],
       ),
     );
