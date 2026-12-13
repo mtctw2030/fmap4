@@ -1,11 +1,11 @@
 {
-    "name": "fmap4",
+    "name": "城市沉浸式 3D 導覽 (fmap4)",
     "short_name": "fmap4",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0f172a",
+    "theme_color": "#0f172a",
+    "description": "探索台灣台中與全球 14 座城市的立體實景 3D 衛星地圖導覽，支援自動飛行巡迴與 3D 環繞視角。",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
