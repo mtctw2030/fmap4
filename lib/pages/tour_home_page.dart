@@ -43,7 +43,7 @@ class _TourHomePageState extends State<TourHomePage> {
   bool _initSent = false;
   bool _isMapReady = false;
   bool _authFailed = false;
-  String _apiKey = defaultGoogleMapsApiKey;
+  late String _apiKey = defaultGoogleMapsApiKey;
   bool _isCustomKey = false;
 
   // === 城市與景點狀態 ===

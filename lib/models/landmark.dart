@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 /// 景點（Landmark）資料模型，對應 Web 版 Landmark 介面
@@ -139,11 +140,36 @@ class CityConfig {
   });
 }
 
-/// 預設 API Key（改由編譯參數 --dart-define=GOOGLE_MAPS_API_KEY=... 注入，或於介面輸入）
-const String defaultGoogleMapsApiKey = String.fromEnvironment(
+/// 編譯參數注入的 API Key（若設定 --dart-define=GOOGLE_MAPS_API_KEY=... 則優先使用）
+const String _envGoogleMapsApiKey = String.fromEnvironment(
   'GOOGLE_MAPS_API_KEY',
   defaultValue: '',
 );
+
+/// 預設內建 API Key 的 XOR + Base64 編碼字串（避免明文直接暴露於原始碼）
+const String _obfuscatedApiKey =
+    'JyQbEWdUNRsnGGMsMgNHfEJifhcoUTx9YTc3L0pnHVQ6dQt+WlJe';
+const String _obfuscationMask = 'fmap4-tour-key-2026';
+
+/// 還原經 XOR + Base64 編碼的預設 API Key
+String _decodeObfuscatedApiKey() {
+  if (_obfuscatedApiKey.isEmpty) return '';
+  try {
+    final encrypted = base64Decode(_obfuscatedApiKey);
+    final mask = utf8.encode(_obfuscationMask);
+    final decoded = List<int>.generate(
+      encrypted.length,
+      (i) => encrypted[i] ^ mask[i % mask.length],
+    );
+    return utf8.decode(decoded);
+  } catch (_) {
+    return '';
+  }
+}
+
+/// 預設 API Key（優先讀取編譯參數，否則還原內建編碼金鑰，亦可於介面自行覆蓋）
+String get defaultGoogleMapsApiKey =>
+    _envGoogleMapsApiKey.isNotEmpty ? _envGoogleMapsApiKey : _decodeObfuscatedApiKey();
 
 /// 預設起始城市 ID（台中）
 const String defaultCityId = 'taichung';
