@@ -165,6 +165,12 @@ class _TourHomePageState extends State<TourHomePage> {
           });
           break;
         case 'authFailure':
+          debugPrint('[Map3D] authFailure');
+          setState(() => _authFailed = true);
+          break;
+        case 'scriptError':
+        case 'initError':
+          debugPrint('[Map3D] $type: ${data['message']}');
           setState(() => _authFailed = true);
           break;
         case 'markerClick':

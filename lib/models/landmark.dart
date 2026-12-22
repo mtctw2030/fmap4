@@ -148,7 +148,7 @@ const String _envGoogleMapsApiKey = String.fromEnvironment(
 
 /// 預設內建 API Key 的 XOR + Base64 編碼字串（避免明文直接暴露於原始碼）
 const String _obfuscatedApiKey =
-    'JyQbEWdUNRsnGGMsMgNHfEJifhcoUTx9YTc3L0pnHVQ6dQt+WlJe';
+    'JyQbEWdUMCM/FxsoERB8a2BhQksuMQZ3YxZYOUsUBgoaZXYDQXI/';
 const String _obfuscationMask = 'fmap4-tour-key-2026';
 
 /// 還原經 XOR + Base64 編碼的預設 API Key

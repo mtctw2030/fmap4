@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import '../models/landmark.dart';
 
@@ -18,6 +19,15 @@ class PlaceSuggestion {
 /// Google Places API (New) 搜尋服務：提供全球地點自動完成、座標解析與景點照片取得
 class PlacesService {
   static final Map<String, String> _photoUrlCache = {};
+  static const String _mobileReferer = 'https://mtctw2030.github.io/fmap4/';
+
+  /// 組合請求標頭（非 Web 平台補上 Referer，以符合 API Key 的網站限制）
+  static Map<String, String> _headers(Map<String, String> extra) {
+    return {
+      if (!kIsWeb) 'Referer': _mobileReferer,
+      ...extra,
+    };
+  }
 
   /// 依照片資源名稱取得可直接顯示的 Google Maps 照片網址
   static Future<String?> _resolvePhotoUri({
@@ -31,7 +41,7 @@ class PlacesService {
       '?maxWidthPx=$maxWidthPx&skipHttpRedirect=true&key=${apiKey.trim()}',
     );
     try {
-      final res = await http.get(uri);
+      final res = await http.get(uri, headers: _headers({}));
       if (res.statusCode != 200) return null;
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       return data['photoUri']?.toString();
@@ -64,11 +74,11 @@ class PlacesService {
     try {
       final res = await http.post(
         uri,
-        headers: {
+        headers: _headers({
           'Content-Type': 'application/json',
           'X-Goog-Api-Key': apiKey.trim(),
           'X-Goog-FieldMask': 'places.photos',
-        },
+        }),
         body: jsonEncode(body),
       );
       if (res.statusCode != 200) return null;
@@ -118,10 +128,10 @@ class PlacesService {
     try {
       final res = await http.post(
         uri,
-        headers: {
+        headers: _headers({
           'Content-Type': 'application/json',
           'X-Goog-Api-Key': apiKey.trim(),
-        },
+        }),
         body: jsonEncode(body),
       );
       if (res.statusCode != 200) return [];
@@ -161,11 +171,11 @@ class PlacesService {
     try {
       final res = await http.get(
         uri,
-        headers: {
+        headers: _headers({
           'X-Goog-Api-Key': apiKey.trim(),
           'X-Goog-FieldMask':
               'id,displayName,formattedAddress,location,types,photos',
-        },
+        }),
       );
       if (res.statusCode != 200) return null;
       final data = jsonDecode(res.body) as Map<String, dynamic>;

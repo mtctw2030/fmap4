@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'map3d_view.dart';
@@ -102,24 +103,70 @@ class _PlatformMap3DViewState extends State<PlatformMap3DView> {
   @override
   void initState() {
     super.initState();
-    _webController = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(const Color(0xFF0F172A))
-      ..addJavaScriptChannel(
-        'FlutterBridge',
-        onMessageReceived: (msg) => widget.onMessage(msg.message),
-      )
-      ..setNavigationDelegate(
-        NavigationDelegate(
-          onPageFinished: (_) {
-            widget.onMessage(jsonEncode({'type': 'engineLoaded'}));
-          },
-        ),
-      )
-      ..loadFlutterAsset('assets/map3d.html');
+    _webController = WebViewController();
+    _initWebView();
 
     _bridge = MobileMap3DController(_webController);
     widget.onControllerCreated(_bridge);
+  }
+
+  /// 安全初始化 WebView（相容 iOS、Android 與 macOS WKWebView）
+  Future<void> _initWebView() async {
+    try {
+      await _webController.setJavaScriptMode(JavaScriptMode.unrestricted);
+    } catch (e) {
+      debugPrint('[Map3D] setJavaScriptMode skipped: $e');
+    }
+    try {
+      await _webController.setBackgroundColor(const Color(0xFF0F172A));
+    } catch (e) {
+      debugPrint('[Map3D] setBackgroundColor skipped: $e');
+    }
+    try {
+      await _webController.setOnConsoleMessage((msg) {
+        debugPrint('[Map3D JS ${msg.level.name}] ${msg.message}');
+      });
+    } catch (_) {}
+    try {
+      await _webController.addJavaScriptChannel(
+        'FlutterBridge',
+        onMessageReceived: (msg) => widget.onMessage(msg.message),
+      );
+    } catch (e) {
+      debugPrint('[Map3D] addJavaScriptChannel error: $e');
+    }
+    try {
+      await _webController.setNavigationDelegate(
+        NavigationDelegate(
+          onPageFinished: (url) {
+            debugPrint('[Map3D] onPageFinished: $url');
+            widget.onMessage(jsonEncode({'type': 'engineLoaded'}));
+          },
+          onWebResourceError: (err) {
+            debugPrint(
+              '[Map3D] onWebResourceError: ${err.errorCode} ${err.description} (${err.url})',
+            );
+          },
+        ),
+      );
+    } catch (e) {
+      debugPrint('[Map3D] setNavigationDelegate error: $e');
+    }
+
+    await _loadLocalMapHtml();
+  }
+
+  /// 載入本地 3D 地圖 HTML 並指定 baseUrl，讓行動／桌面端 WebView 帶上符合金鑰網站限制的 Referer
+  Future<void> _loadLocalMapHtml() async {
+    try {
+      final html = await rootBundle.loadString('assets/map3d.html');
+      await _webController.loadHtmlString(
+        html,
+        baseUrl: 'https://mtctw2030.github.io/fmap4/',
+      );
+    } catch (e) {
+      debugPrint('[Map3D] _loadLocalMapHtml error: $e');
+    }
   }
 
   @override
