@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+// Material 與基礎元件（Text、Border、TextStyle 等）都由 material_ui 提供；
+// 若出現找不到名稱，先跑 flutter pub get 更新套件
 import 'package:material_ui/material_ui.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 import '../models/landmark.dart';
