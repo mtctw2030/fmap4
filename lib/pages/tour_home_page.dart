@@ -10,6 +10,7 @@ import '../widgets/api_key_dialog.dart';
 import '../widgets/intro_splash_overlay.dart';
 import '../widgets/map3d_view.dart';
 import '../widgets/places_explorer_sheet.dart';
+import '../widgets/yuyuan_helper.dart';
 
 /// 導覽清單模式：城市預設景點 / 使用者收藏景點 / 兩者合併
 enum PlacesListMode { city, preferred, combined }
@@ -1291,6 +1292,25 @@ class _TourHomePageState extends State<TourHomePage> {
                 ),
                 ),
               ),
+            ),
+          ),
+
+          // 5. 芋圓小幫手（右下角，點她看操作說明與常用地點）
+          Positioned(
+            right: 12,
+            // 寬螢幕底部面板置中、角落是空的；窄螢幕面板滿版，
+            // 小幫手抬高到面板上方，有景點資訊卡時再抬高一點
+            bottom: MediaQuery.of(context).padding.bottom +
+                (MediaQuery.of(context).size.width > 620
+                    ? 12
+                    : (_showPlaceInfo && _activeLandmark != null ? 196 : 84)),
+            child: YuyuanHelper(
+              cityName: _selectedCity.name,
+              landmarks: _selectedCity.landmarks,
+              isDarkTheme: _isDarkTheme,
+              onSelectLandmark: _selectAndFlyToLandmark,
+              onOverview: _flyToOverview,
+              onStartTour: () => _startTour(startIndex: _tourIndex),
             ),
           ),
 
